@@ -69,8 +69,8 @@ packages = ["src/beliefaudit"]
 exclude = [
   ".venv/**",
   ".git/**",
-  "runs/**",
-  "shards/**",
+  "/runs/**",
+  "/shards/**",
 ]
 
 [tool.ruff]
