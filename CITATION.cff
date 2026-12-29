@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use BeliefAudit in your research or engineering pipelines, please cite the software below."
+authors:
+  - family-names: "Lindahl"
+    given-names: "Nels"
+    orcid: "https://orcid.org/0000-0002-1855-6096"
+title: "BeliefAudit: Pre-Selection Open-Weight Model Belief Distillation, 4D Bias Matrix, and Closed-Loop BeliefShift Auditor"
+version: "0.3.0"
+date-released: "2026-11-26"
+license: "MIT"
+repository-code: "https://github.com/nelslindahlx/BeliefAudit"
+url: "https://github.com/nelslindahlx/BeliefAudit"
+keywords:
+  - "llm-evaluation"
+  - "bias-audit"
+  - "open-weight-models"
+  - "knowledge-graph"
+  - "knowledgereduce"

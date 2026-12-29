@@ -61,6 +61,9 @@ def test_pyproject_version_and_dependency_boundaries() -> None:
     pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = pyproject["project"]
     assert project["version"] == beliefaudit.__version__
+    citation = yaml.safe_load((REPO_ROOT / "CITATION.cff").read_text(encoding="utf-8"))
+    assert isinstance(citation, dict)
+    assert citation["version"] == beliefaudit.__version__
     deps = [
         d.split(">=")[0].split("<")[0].split("==")[0].strip().lower()
         for d in project["dependencies"]
