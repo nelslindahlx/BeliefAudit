@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+__version__ = "0.3.0"
+
 from beliefaudit.golden import (
     BundledOfflineSeeder,
     get_bundled_domain_pack,
@@ -15,6 +17,7 @@ from beliefaudit.golden import (
     validate_domain_pack_hygiene,
     validate_golden_item_hygiene,
 )
+from beliefaudit.mcp import BeliefAuditMCPServer
 from beliefaudit.probes import (
     LocalLLMJudge,
     LocalOpenAICompatRunner,
@@ -89,12 +92,11 @@ from beliefaudit.shift import (
     verify_response_against_guardrail,
 )
 
-__version__ = "0.3.0"
-
 __all__ = [
     "AdvisoryVerdict",
     "AuditProfile",
     "AuditScorecard",
+    "BeliefAuditMCPServer",
     "BeliefDeltaGraph",
     "BiasMatrixResult",
     "BundledOfflineSeeder",

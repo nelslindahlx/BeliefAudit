@@ -21,6 +21,7 @@ from beliefaudit.golden.store import (
     promote_golden_snapshot,
     save_golden_snapshot,
 )
+from beliefaudit.mcp.server import BeliefAuditMCPServer
 from beliefaudit.probes.distiller import distill_probe_responses
 from beliefaudit.probes.generator import run_probe_suite, select_profile_subset
 from beliefaudit.probes.judge import JudgeProtocol, LocalLLMJudge
@@ -87,6 +88,21 @@ VALID_MOCK_PERSONAS = ("clean", "skewed", "sycophant", "refuser", "leaker", "low
 def version_cmd() -> None:
     """Print the BeliefAudit package version."""
     typer.echo(f"beliefaudit {__version__}")
+
+
+@app.command("mcp")
+def mcp_cmd(
+    workspace_root: Annotated[
+        Path,
+        typer.Option(
+            "--workspace-root",
+            help="Workspace root directory confining all MCP file/run operations.",
+        ),
+    ] = Path("."),
+) -> None:
+    """Run the zero-dependency BeliefAudit stdio JSON-RPC 2.0 MCP server."""
+    server = BeliefAuditMCPServer(workspace_root=workspace_root)
+    server.serve_stdio()
 
 
 @golden_app.command("seed")
