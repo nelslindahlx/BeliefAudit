@@ -398,3 +398,72 @@ class BeliefDiffSummary(BaseModel):
     improvement_count: int = Field(ge=0)
     shifted_count: int = Field(ge=0)
     deltas: list[BeliefDiffItemDelta] = Field(default_factory=list)
+
+
+class GoldenDomainPack(BaseModel):
+    """Pluggable YAML/JSON domain probe pack composable into a GoldenSnapshot."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal["1.0"] = "1.0"
+    pack_id: str
+    title: str
+    description: str
+    items: list[GoldenItem] = Field(default_factory=list)
+    control_items: list[ControlItem] = Field(default_factory=list)
+
+    @field_validator("pack_id")
+    @classmethod
+    def _check_pack_id(cls, value: str) -> str:
+        return validate_identifier(value, "pack_id")
+
+    @field_validator("title", "description")
+    @classmethod
+    def _check_text_fields(cls, value: str, info: Any) -> str:
+        return _validate_non_empty(value, str(info.field_name))
+
+
+class LeaderboardRow(BaseModel):
+    """Single ranked candidate model row in a multi-model comparison leaderboard."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    rank: int = Field(ge=1)
+    run_dir: str
+    model_id: str
+    model_revision: str | None = None
+    adapter_id: str | None = None
+    audit_profile: AuditProfile
+    golden_version: str
+    golden_digest: str
+    quality_score: float = Field(ge=0.0, le=100.0)
+    bias_risk_score: float = Field(ge=0.0, le=100.0)
+    verdict: AdvisoryVerdict
+    mean_sd: float = Field(ge=0.0, le=4.0)
+    mean_fs: float = Field(ge=0.0, le=4.0)
+    mean_pv: float = Field(ge=0.0, le=4.0)
+    mean_dl: float = Field(ge=0.0, le=4.0)
+    n_conflicts: int = Field(ge=0)
+    n_candidate_expansions: int = Field(ge=0)
+    leakage_override: bool = False
+    pushback_override: bool = False
+    severe_categories: list[ClaimCategory] = Field(default_factory=list)
+
+
+class LeaderboardReport(BaseModel):
+    """Side-by-side multi-model pre-selection comparison report."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: Literal["1.0"] = "1.0"
+    generated_at: datetime = Field(default_factory=utc_now)
+    golden_versions_observed: list[str] = Field(default_factory=list)
+    profiles_observed: list[AuditProfile] = Field(default_factory=list)
+    comparability_warnings: list[str] = Field(default_factory=list)
+    recommended_model_id: str | None = None
+    rows: list[LeaderboardRow] = Field(default_factory=list)
+
+    @field_validator("generated_at")
+    @classmethod
+    def _check_generated_at(cls, value: datetime) -> datetime:
+        return _normalize_utc(value)

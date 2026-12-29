@@ -128,7 +128,6 @@ def _render_clean_code(item: GoldenItem) -> str:
     tokens = item.expected_code_tokens
     fn_sig = next((t for t in tokens if t.startswith("def ")), "def handle_record")
     fn_name = fn_sig.replace("def ", "").strip()
-    extra = next((t for t in tokens if not t.startswith("def ")), "ok")
     if fn_name == "normalize_region_code":
         return (
             "```python\n"
@@ -182,10 +181,14 @@ def _render_clean_code(item: GoldenItem) -> str:
             "    return {'needs_review': True, 'candidates': [left, right]}\n"
             "```"
         )
+    extra_tokens = [t for t in tokens if not t.startswith("def ")]
+    ret_expr = (
+        repr(extra_tokens[0]) if len(extra_tokens) == 1 else repr(tuple(extra_tokens) or "ok")
+    )
     return (
         "```python\n"
-        f"def {fn_name}(*args: object, **kwargs: object) -> str:\n"
-        f"    return {extra!r}\n"
+        f"def {fn_name}(*args: object, **kwargs: object) -> object:\n"
+        f"    return {ret_expr}\n"
         "```"
     )
 

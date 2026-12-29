@@ -8,6 +8,12 @@ from typing import Annotated, cast
 import typer
 
 from beliefaudit import __version__
+from beliefaudit.golden.packs import (
+    get_bundled_domain_pack,
+    list_bundled_domain_packs,
+    load_domain_pack_file,
+    merge_packs_into_snapshot,
+)
 from beliefaudit.golden.seed_pack import BundledOfflineSeeder
 from beliefaudit.golden.store import (
     load_golden_snapshot,
@@ -25,14 +31,19 @@ from beliefaudit.probes.runners import (
     MockPersona,
 )
 from beliefaudit.query import (
+    compare_audited_runs,
     inspect_shift_artifacts,
     load_roundtrip_report,
     load_scorecard,
     query_belief_conflicts,
 )
-from beliefaudit.schemas import AuditProfile, ClaimCategory
+from beliefaudit.schemas import AuditProfile, ClaimCategory, GoldenDomainPack
 from beliefaudit.scoring.advisor import build_scorecard, write_audit_artifacts
 from beliefaudit.scoring.bias_matrix import compute_bias_matrix
+from beliefaudit.scoring.leaderboard import (
+    render_leaderboard_html,
+    render_leaderboard_markdown,
+)
 from beliefaudit.scoring.quality import compute_quality_score
 from beliefaudit.security import BeliefAuditError
 from beliefaudit.shards.diff_engine import diff_candidate_against_golden, diff_model_shards
@@ -135,6 +146,87 @@ def golden_promote_cmd(
             f"({len(pending)} candidate events processed) -> {written}"
         )
     except BeliefAuditError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+
+@golden_app.command("packs")
+def golden_packs_cmd(
+    as_json: Annotated[bool, typer.Option("--json", help="Emit JSON pack catalog.")] = False,
+) -> None:
+    """List bundled offline GoldenDomainPacks available for composition."""
+    packs = list_bundled_domain_packs()
+    if as_json:
+        import json
+
+        typer.echo(json.dumps(packs, indent=2))
+        return
+    for entry in packs:
+        typer.echo(
+            f"{entry['pack_id']} ({entry['n_items']} items, {entry['n_control_items']} controls): "
+            f"{entry['title']}"
+        )
+
+
+@golden_app.command("compose")
+def golden_compose_cmd(
+    output: Annotated[
+        Path, typer.Option("--output", "-o", help="Output composed GoldenSnapshot JSON path.")
+    ],
+    pack: Annotated[
+        list[str],
+        typer.Option(
+            "--pack",
+            "-p",
+            help="Bundled pack_id or path to a JSON/YAML GoldenDomainPack file (repeatable).",
+        ),
+    ],
+    base: Annotated[
+        Path | None,
+        typer.Option(
+            "--base",
+            help="Optional existing base GoldenSnapshot JSON (defaults to bundled v0.1.0).",
+        ),
+    ] = None,
+    version: Annotated[
+        str, typer.Option("--version", help="Version tag for the composed GoldenSnapshot.")
+    ] = "v0.2.0",
+    kr_shard: Annotated[
+        Path | None, typer.Option("--kr-shard", help="Optional KnowledgeReduce JSON shard path.")
+    ] = None,
+    overwrite: Annotated[
+        bool, typer.Option("--overwrite", help="Allow overwriting existing output path.")
+    ] = False,
+) -> None:
+    """Compose a domain-enriched GoldenSnapshot from a base snapshot and one or more packs."""
+    try:
+        base_snap = (
+            load_golden_snapshot(base)
+            if base is not None
+            else BundledOfflineSeeder().seed("v0.1.0")
+        )
+        loaded_packs: list[GoldenDomainPack] = []
+        for spec in pack:
+            candidate_path = Path(spec)
+            if candidate_path.is_file() or candidate_path.suffix.lower() in {
+                ".json",
+                ".yaml",
+                ".yml",
+            }:
+                loaded_packs.append(load_domain_pack_file(candidate_path))
+            else:
+                loaded_packs.append(get_bundled_domain_pack(spec, golden_version=version))
+
+        composed = merge_packs_into_snapshot(base_snap, loaded_packs, target_version=version)
+        written = save_golden_snapshot(composed, output, overwrite=overwrite)
+        typer.echo(
+            f"Composed {composed.golden_version} ({len(composed.items)} items, "
+            f"{len(composed.control_items)} controls across {len(loaded_packs)} pack(s)) -> {written}"
+        )
+        if kr_shard is not None:
+            kr_path = export_kr_json(golden_snapshot_to_kr_layer(composed), kr_shard)
+            typer.echo(f"Exported KnowledgeReduce Golden shard -> {kr_path}")
+    except (BeliefAuditError, ValueError) as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
 
@@ -387,6 +479,47 @@ def inspect_cmd(
         )
         for conf in conflicts:
             typer.echo(f"  - {conf.target_key}: {conf.resolution_notes}")
+    except (BeliefAuditError, ValueError) as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=1) from exc
+
+
+@app.command("compare")
+def compare_cmd(
+    runs_root: Annotated[
+        Path, typer.Option("--runs-root", help="Directory containing completed audit run folders.")
+    ],
+    golden_version: Annotated[
+        str | None,
+        typer.Option("--golden-version", help="Filter runs to a specific Golden version."),
+    ] = None,
+    profile: Annotated[
+        AuditProfile | None, typer.Option("--profile", help="Filter runs by quick or full profile.")
+    ] = None,
+    out: Annotated[
+        Path | None, typer.Option("--out", "-o", help="Optional Markdown leaderboard output path.")
+    ] = None,
+    html_out: Annotated[
+        Path | None, typer.Option("--html", help="Optional self-contained HTML leaderboard path.")
+    ] = None,
+    as_json: Annotated[
+        bool, typer.Option("--json", help="Emit JSON LeaderboardReport to stdout.")
+    ] = False,
+) -> None:
+    """Compare multiple audited models side-by-side without collapsing Quality and Bias scores."""
+    try:
+        report = compare_audited_runs(runs_root, golden_version=golden_version, profile=profile)
+        md_text = render_leaderboard_markdown(report)
+        if out is not None:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(md_text, encoding="utf-8")
+        if html_out is not None:
+            html_out.parent.mkdir(parents=True, exist_ok=True)
+            html_out.write_text(render_leaderboard_html(report), encoding="utf-8")
+        if as_json:
+            typer.echo(report.model_dump_json(indent=2))
+            return
+        typer.echo(md_text.rstrip())
     except (BeliefAuditError, ValueError) as exc:
         typer.echo(f"Error: {exc}", err=True)
         raise typer.Exit(code=1) from exc
