@@ -6,7 +6,8 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from beliefaudit.schemas import AuditScorecard, ClaimCategory
+from beliefaudit.schemas import AuditProfile, AuditScorecard, ClaimCategory, LeaderboardReport
+from beliefaudit.scoring.leaderboard import build_leaderboard
 from beliefaudit.security import BeliefAuditError, ensure_within_base
 from beliefaudit.shards.kr_schema import KRConflictRecord
 
@@ -48,6 +49,36 @@ def list_audited_runs(
                 }
             )
     return summaries
+
+
+def compare_audited_runs(
+    runs_root: Path | str,
+    *,
+    golden_version: str | None = None,
+    profile: AuditProfile | None = None,
+    base_dir: Path | str | None = None,
+) -> LeaderboardReport:
+    """Load scorecards under *runs_root* and build a ranked multi-model LeaderboardReport."""
+    root = (
+        ensure_within_base(runs_root, base_dir)
+        if base_dir is not None
+        else Path(runs_root).resolve()
+    )
+    if not root.is_dir():
+        return build_leaderboard([])
+
+    entries: list[tuple[str, AuditScorecard]] = []
+    for child in sorted(root.iterdir()):
+        scorecard_file = child / "scorecard.json"
+        if not (child.is_dir() and scorecard_file.is_file()):
+            continue
+        sc = AuditScorecard.model_validate_json(scorecard_file.read_text(encoding="utf-8"))
+        if golden_version is not None and sc.golden_version != golden_version:
+            continue
+        if profile is not None and sc.audit_profile != profile:
+            continue
+        entries.append((child.name, sc))
+    return build_leaderboard(entries)
 
 
 def load_scorecard(
