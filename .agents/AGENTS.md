@@ -9,10 +9,11 @@ This file defines repository rules and conventions for **BeliefAudit**, aligned 
 - **Manual-Only Workflows (`workflow_dispatch`)**: All GitHub Actions workflows in `.github/workflows/` MUST trigger strictly via `on: workflow_dispatch:` (no automatic `push` or `pull_request` triggers) so routine PRs and merges consume **zero** GitHub Actions minutes.
 - **Stratified Local CI Commands (`Makefile`)**:
   - **Canary Meta Gate (`< 10s`)**: `make canary` (`python -W error::Warning -c "import beliefaudit"` + `pytest tests/meta/ -q`).
-  - **Lint & Format**: `make lint` (`ruff check src tests examples scripts` + `ruff format --check src tests examples scripts`).
+  - **Lint & Format**: `make lint` (`ruff check src tests benchmarks examples scripts` + `ruff format --check src tests benchmarks examples scripts`).
   - **Strict Type Check**: `make typecheck` (`mypy --strict src`).
   - **PR Smoke Tier**: `make smoke-pr` (`canary` + `lint` + `typecheck` + `tests/unit/`).
-  - **Full Local CI (Mandatory Before PR Merge)**: `make local-ci` (`canary`, `lint`, `typecheck`, `pytest --cov=beliefaudit --cov-fail-under=95`, and `examples/*.py`).
+  - **Golden Calibration & KR Contract Gate**: `make golden` (`tests/golden/` + `benchmarks/*.py`).
+  - **Full Local CI (Mandatory Before PR Merge)**: `make local-ci` (`canary`, `lint`, `typecheck`, `pytest --cov=beliefaudit --cov-fail-under=95`, `golden`, and `examples/*.py`).
 
 ---
 

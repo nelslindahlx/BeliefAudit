@@ -66,12 +66,28 @@ uv run beliefaudit diff \
   --candidate runs/model_b/belief_shard.json \
   --golden shards/golden_v0.1.0.json
 
-# 7. Promote flagged candidate discoveries to golden_v0.2.0
+# 7. Promote flagged candidate discoveries or compose domain packs into golden_v0.2.0
 uv run beliefaudit golden promote \
   --current shards/golden_v0.1.0.json \
   --candidates runs/qwen2.5-14b/golden_candidates_pending.json \
   --next-version v0.2.0 \
   --output shards/golden_v0.2.0.json
+
+uv run beliefaudit golden packs
+uv run beliefaudit golden compose \
+  --pack coding_and_extraction \
+  --pack scientific_and_civic_integrity \
+  --version v0.2.0 \
+  --output shards/golden_v0.2.0_composed.json
+
+# 8. Compare multiple audited candidate models side-by-side (Markdown / HTML / JSON)
+uv run beliefaudit compare \
+  --runs-root runs/ \
+  --out runs/leaderboard.md \
+  --html runs/leaderboard.html
+
+# 9. Run the zero-dependency workspace-sandboxed stdio MCP server
+uv run beliefaudit mcp --workspace-root .
 ```
 
 ---
@@ -135,6 +151,7 @@ make canary      # Import warning gate + tests/meta/ invariants
 make lint        # ruff check + ruff format --check
 make typecheck   # mypy --strict src
 make test        # pytest with >=95% coverage gate
+make golden      # Locked persona calibration + KnowledgeReduce v1.6.1 contract gate
 make examples    # Run offline example scripts
 make local-ci    # Full stratified local CI (zero GitHub Actions minutes)
 ```
