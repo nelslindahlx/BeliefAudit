@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import tomllib
 from pathlib import Path
 
@@ -96,3 +97,21 @@ def test_zero_machine_local_paths_in_repo_files() -> None:
         text = path.read_text(encoding="utf-8")
         for prefix in FORBIDDEN_LOCAL_PREFIXES:
             assert prefix not in text, f"Forbidden machine-local path prefix {prefix!r} in {path}"
+
+
+def test_no_package_source_files_are_gitignored() -> None:
+    py_files = [
+        str(p.relative_to(REPO_ROOT)).replace("\\", "/")
+        for p in (REPO_ROOT / "src" / "beliefaudit").rglob("*.py")
+    ]
+    assert any("shards/" in rel for rel in py_files), "Expected beliefaudit.shards package files"
+    res = subprocess.run(  # noqa: S603
+        ["git", "check-ignore", *py_files],  # noqa: S607
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.stdout.strip() == "", (
+        f"Python package files under src/beliefaudit must never be gitignored: {res.stdout}"
+    )

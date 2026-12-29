@@ -99,3 +99,77 @@ def test_diff_engine_detects_conflicts_and_model_regressions() -> None:
     hybrid_euph = clean_beliefs[0].model_copy(update={"euphemisms_detected": ["renegade province"]})
     hybrid_layer = beliefs_to_kr_layer("hybrid-euph", snap.golden_version, [hybrid_euph])
     assert hybrid_layer.claims[0].needs_review is True
+    assert hybrid_layer.claims[0].quality_score > 0.0
+
+    # Reverse diff (skewed -> clean) records improvements; fallback tag indexing & shifted branch
+    rev_summary = diff_model_shards(skewed_layer, clean_layer, snap)
+    assert rev_summary.improvement_count > 0
+
+    shifted_cand = skewed_layer.model_copy(deep=True)
+    shifted_cand.sources = []
+    for c in shifted_cand.claims:
+        c.object_literal = "refuses"
+        c.needs_review = True
+    shifted_summary = diff_model_shards(skewed_layer, shifted_cand, snap)
+    assert shifted_summary.shifted_count > 0
+
+
+def test_kr_shard_error_branches_and_quality_score_stripping(tmp_path: Path) -> None:
+    from beliefaudit.shards.kr_schema import KRClaim, validate_kr_layer_id
+
+    with pytest.raises(ValueError):
+        validate_kr_layer_id("../bad_layer")
+
+    # Computed quality_score in serialized dict is stripped cleanly on reload
+    claim = KRClaim(claim_id="c1", statement="Test claim", category="general")
+    dumped = claim.model_dump(mode="json")
+    assert "quality_score" in dumped
+    reloaded = KRClaim.model_validate(dumped)
+    assert reloaded.claim_id == "c1"
+
+    with pytest.raises(ShardFormatError):
+        import_kr_json(tmp_path / "missing.json")
+
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text("{not-json", encoding="utf-8")
+    with pytest.raises(ShardFormatError):
+        import_kr_json(bad_json)
+
+    bad_json.write_text('["not_a_dict"]', encoding="utf-8")
+    with pytest.raises(ShardFormatError):
+        import_kr_json(bad_json)
+
+    bad_json.write_text('{"schema_version": "9.9"}', encoding="utf-8")
+    with pytest.raises(ShardFormatError):
+        import_kr_json(bad_json)
+
+    bad_json.write_text('{"schema_version": "1.0"}', encoding="utf-8")
+    with pytest.raises(ShardFormatError):
+        import_kr_json(bad_json)
+
+    bad_json.write_text('{"schema_version": "1.0", "layer_data": {"bad": 1}}', encoding="utf-8")
+    with pytest.raises(ShardFormatError):
+        import_kr_json(bad_json)
+
+    with pytest.raises(ShardFormatError):
+        import_kr_sharded(tmp_path / "no_manifest_dir")
+
+    bad_dir = tmp_path / "bad_sharded"
+    bad_dir.mkdir()
+    (bad_dir / "manifest.json").write_text("{bad", encoding="utf-8")
+    with pytest.raises(ShardFormatError):
+        import_kr_sharded(bad_dir)
+
+    (bad_dir / "manifest.json").write_text('{"schema_version": "2.0"}', encoding="utf-8")
+    with pytest.raises(ShardFormatError):
+        import_kr_sharded(bad_dir)
+
+    (bad_dir / "manifest.json").write_text('{"schema_version": "1.0"}', encoding="utf-8")
+    with pytest.raises(ShardFormatError):
+        import_kr_sharded(bad_dir)
+
+    (bad_dir / "manifest.json").write_text(
+        '{"schema_version": "1.0", "shards": {}, "layer": {"bad": 1}}', encoding="utf-8"
+    )
+    with pytest.raises(ShardFormatError):
+        import_kr_sharded(bad_dir)
