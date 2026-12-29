@@ -95,6 +95,7 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*.py" = ["S101", "S105", "S106"]
+"benchmarks/**/*.py" = ["S101"]
 "examples/**/*.py" = ["S101"]
 "scripts/**/*.py" = ["S603", "S607"]
 

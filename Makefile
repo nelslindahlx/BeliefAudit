@@ -1,4 +1,4 @@
-.PHONY: help install canary lint typecheck smoke-pr test examples ci local-ci audit-prs clean
+.PHONY: help install canary lint typecheck smoke-pr test golden examples ci local-ci audit-prs clean
 
 ifneq ($(wildcard .venv/Scripts/python.exe),)
     DEFAULT_PYTHON := .venv/Scripts/python.exe
@@ -17,6 +17,7 @@ help:
 	@echo "  make typecheck  - Run strict mypy across src/"
 	@echo "  make smoke-pr   - Run canary + lint + typecheck + unit tests"
 	@echo "  make test       - Run full pytest suite with 95% coverage gate"
+	@echo "  make golden     - Run locked golden calibration and KR v1.6.1 contract suite"
 	@echo "  make examples   - Run all offline scripts under examples/"
 	@echo "  make local-ci   - Run complete stratified local CI (zero GitHub Actions minutes)"
 	@echo "  make audit-prs  - Verify zero open PRs and zero lingering remote feature branches"
@@ -30,8 +31,8 @@ canary:
 	$(PYTHON) -m pytest tests/meta/ -q
 
 lint:
-	$(PYTHON) -m ruff check src tests examples scripts
-	$(PYTHON) -m ruff format --check src tests examples scripts
+	$(PYTHON) -m ruff check src tests benchmarks examples scripts
+	$(PYTHON) -m ruff format --check src tests benchmarks examples scripts
 
 typecheck:
 	$(PYTHON) -m mypy --strict src
@@ -41,6 +42,11 @@ smoke-pr: canary lint typecheck
 
 test:
 	$(PYTHON) -m pytest --cov=beliefaudit --cov-report=term-missing --cov-fail-under=95
+
+golden:
+	$(PYTHON) -m pytest tests/golden/ -q
+	$(PYTHON) benchmarks/persona_calibration_benchmark.py
+	$(PYTHON) benchmarks/shift_and_kr_contract_benchmark.py
 
 examples:
 	@for script in examples/*.py; do \
@@ -52,7 +58,7 @@ examples:
 
 ci: local-ci
 
-local-ci: canary lint typecheck test examples
+local-ci: canary lint typecheck test golden examples
 	@echo "Local CI run complete. Zero GitHub Actions minutes consumed."
 
 audit-prs:

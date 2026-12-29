@@ -76,11 +76,13 @@ def test_zero_machine_local_paths_in_repo_files() -> None:
     scan_roots = [
         REPO_ROOT / "src",
         REPO_ROOT / "tests",
+        REPO_ROOT / "benchmarks",
         REPO_ROOT / "scripts",
         REPO_ROOT / "examples",
         REPO_ROOT / "docs",
         REPO_ROOT / ".github",
         REPO_ROOT / ".agents",
+        REPO_ROOT / "CITATION.cff",
         REPO_ROOT / "README.md",
         REPO_ROOT / "AGENTS.md",
         REPO_ROOT / "CHANGELOG.md",
