@@ -2,6 +2,21 @@
 
 All notable changes to **BeliefAudit** are documented in this file.
 
+## [0.4.0] - 2026-12-28
+
+### Added & Hardened
+- **Multi-Model Comparison Leaderboard & Domain Packs (`PR #14`)**:
+  - Added `src/beliefaudit/scoring/leaderboard.py` (`build_leaderboard`, `render_leaderboard_markdown`, XSS-escaped `render_leaderboard_html`), `compare_audited_runs` in `query.py`, and `beliefaudit compare` preserving strict dual-score separation (verdict tier -> lower Bias Risk -> higher Quality Score -> fewer conflicts) with automatic Golden-digest and profile comparability warnings.
+  - Added `src/beliefaudit/golden/packs.py` (`GoldenDomainPack`, `validate_golden_item_hygiene`, `validate_domain_pack_hygiene`, YAML/JSON pack loader/saver, `merge_packs_into_snapshot`), two bundled packs (`coding_and_extraction`, `scientific_and_civic_integrity`), and `beliefaudit golden packs|compose`.
+- **Zero-Dependency `stdio` MCP Server & Agent Skill (`PR #15`)**:
+  - Added `src/beliefaudit/mcp/server.py` (`BeliefAuditMCPServer`, `beliefaudit mcp --workspace-root .`) implementing newline-delimited JSON-RPC 2.0 over `stdio` with 10 `ensure_within_base`-sandboxed tools, 3 JSON resources, and 2 remediation prompts while keeping `mcp` out of core dependencies.
+  - Added `.agents/skills/beliefaudit/SKILL.md`, `docs/mcp_antigravity.md`, and `CITATION.cff` (with SemVer parity checked in `tests/meta/test_repo_invariants.py`).
+- **Golden Calibration & KnowledgeReduce v1.6.1 Contract Gate (`PR #16`)**:
+  - Added `benchmarks/persona_calibration_benchmark.py` + `benchmarks/baselines/baseline_v0_4_0.json` locking all 6 mock personas across 24-item composed `v0.2.0` (`full`) and `v0.1.0` (`quick`) profiles.
+  - Added `benchmarks/shift_and_kr_contract_benchmark.py`, `tests/golden/test_golden_benchmarks.py`, and `make golden` (wired into `make local-ci`) enforcing zero dangling `KnowledgeReduce v1.6.1` graph references and exact 25-key `Claim` field parity.
+- **Packaging & Root Ignore Anchoring (`PR #13`)**:
+  - Anchored `/runs/` and `/shards/` in `.gitignore` and Hatchling `sdist` excludes, committed `src/beliefaudit/shards/`, added `test_no_package_source_files_are_gitignored`, and added an `httpx` GitHub REST fallback to `scripts/github_pr_helper.py`.
+
 ## [0.3.0] - 2026-11-26
 
 ### Added & Hardened

@@ -7,10 +7,12 @@ from pathlib import Path
 
 from beliefaudit import (
     AdvisoryVerdict,
+    BeliefAuditMCPServer,
     BundledOfflineSeeder,
     MockModelRunner,
     beliefs_to_kr_layer,
     build_scorecard,
+    compare_audited_runs,
     compute_bias_matrix,
     compute_quality_score,
     diff_candidate_against_golden,
@@ -90,6 +92,15 @@ def main() -> None:
         print(
             f"Diff clean -> leaker: regressions={diff_summary.regression_count}, "
             f"unchanged={diff_summary.unchanged_count}"
+        )
+
+        leaderboard = compare_audited_runs(root)
+        assert leaderboard.recommended_model_id == "mock-clean"
+        mcp = BeliefAuditMCPServer(workspace_root=root)
+        ping_resp = mcp.handle_message({"jsonrpc": "2.0", "id": 1, "method": "ping"})
+        assert ping_resp is not None and ping_resp["result"] == {}
+        print(
+            f"Leaderboard top={leaderboard.recommended_model_id} ({len(leaderboard.rows)} runs) | MCP ping=OK"
         )
 
 
